@@ -5,6 +5,8 @@
   "compatibility_date": "2026-10-01",
   "services": [{ "binding": "APP", "service": "splendid-homes" }],
   "r2_buckets": [{ "binding": "SHARED", "bucket_name": "splendid-homes-cache" }],
+  // Read-only use: the time of the last CMS edit (OpenNext's `revalidations` table), so pages saved before it are rebuilt.
+  "d1_databases": [{ "binding": "TAGS", "database_name": "splendid-homes", "database_id": "fb2654bd-3b29-4a25-9269-981ff0057eb6" }],
   "workers_dev": true,
   "routes": [{ "pattern": "splendid-homes.com", "custom_domain": true }, { "pattern": "www.splendid-homes.com", "custom_domain": true }]
 }

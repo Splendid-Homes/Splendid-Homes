@@ -4,9 +4,11 @@
  *
  * Lookup order: this location's cache, then one shared copy in R2 (so a location that has not seen a page
  * yet does not wait for a render), then the site. A saved page older than FRESH_MS is rebuilt in the
- * background, so a CMS edit shows from the next visit after the first. Signed-in staff get live pages.
+ * background. A saved page older than the last CMS edit is never served: it is rebuilt first, so an edit
+ * shows on the very next visit. Signed-in staff get live pages.
  */
 const FRESH_MS = 30_000;
+const EDIT_CHECK_MS = 5_000; // how long one look-up of the last CMS edit time is reused
 const SHARED_EVERY_MS = 5 * 60_000; // how often a page's shared copy is rewritten
 const PAGE_SECONDS = 7 * 24 * 3600;
 const IMAGE_SECONDS = 30 * 24 * 3600;
@@ -77,6 +79,21 @@ async function fixDoctype(response) {
   return new HTMLRewriter().on('head', { element(head) { head.append(`<style>${PHONE_FIT}</style>`, { html: true }); } }).transform(out);
 }
 
+/**
+ * When the CMS content last changed. Every save in the CMS expires the site's "content" cache tag, which
+ * OpenNext records per build in the D1 `revalidations` table. 0 when unknown (then pages behave as before).
+ */
+let lastEdit = { at: 0, checked: 0, pending: null };
+function lastEditAt(env) {
+  if (!env.TAGS || !env.APP_BUILD) return Promise.resolve(0);
+  if (Date.now() - lastEdit.checked < EDIT_CHECK_MS) return Promise.resolve(lastEdit.at);
+  lastEdit.pending ??= env.TAGS.prepare('SELECT revalidatedAt FROM revalidations WHERE tag = ?')
+    .bind(`${env.APP_BUILD}/content`).first('revalidatedAt')
+    .then(at => { lastEdit = { at: Number(at ?? 0), checked: Date.now(), pending: null }; return lastEdit.at; })
+    .catch(() => { lastEdit = { ...lastEdit, checked: Date.now(), pending: null }; return lastEdit.at; });
+  return lastEdit.pending;
+}
+
 async function sharedName(key) {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
   return `edge/${[...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('')}`;
@@ -87,6 +104,7 @@ async function renderAndSave(request, entry, env, ctx, sharedAt = 0) {
   const headers = new Headers(request.headers);
   headers.delete('if-none-match');
   headers.delete('if-modified-since');
+  const startedAt = Date.now(); // stamp the copy with when it was asked for, so an edit made mid-render still counts as newer
   const response = await fixDoctype(await env.APP.fetch(new Request(request, { headers })));
   if (response.status === 404 || response.status === 410) { // deleted or unpublished: drop the saved copies too
     ctx.waitUntil(caches.default.delete(entry.key));
@@ -94,7 +112,7 @@ async function renderAndSave(request, entry, env, ctx, sharedAt = 0) {
     return response;
   }
   if (response.status !== 200 || response.headers.has('set-cookie')) return response;
-  const now = Date.now();
+  const now = startedAt;
   const shareNow = now - sharedAt > SHARED_EVERY_MS;
   const saved = new Response(response.clone().body, response);
   saved.headers.set('Cache-Control', `public, max-age=${entry.kind === 'image' ? IMAGE_SECONDS : PAGE_SECONDS}`);
@@ -112,7 +130,7 @@ async function saveShared(response, entry, env, now) {
   await env.SHARED.put(await sharedName(entry.key), await response.arrayBuffer(), { customMetadata: { h: meta, at: String(now) } });
 }
 
-async function fromShared(entry, env, ctx) {
+async function fromShared(entry, env, ctx, edited = 0) {
   const object = await env.SHARED.get(await sharedName(entry.key));
   if (!object) return null;
   const at = Number(object.customMetadata?.at ?? 0);
@@ -122,7 +140,7 @@ async function fromShared(entry, env, ctx) {
   copy.headers.set('Cache-Control', `public, max-age=${entry.kind === 'image' ? IMAGE_SECONDS : PAGE_SECONDS}`);
   copy.headers.set('X-Saved-At', String(at));
   copy.headers.set('X-Shared-At', String(at));
-  ctx.waitUntil(caches.default.put(entry.key, copy));
+  if (at >= edited) ctx.waitUntil(caches.default.put(entry.key, copy)); // an out-of-date copy is about to be replaced
   return { response: new Response(body, { headers }), at };
 }
 
@@ -142,16 +160,28 @@ export default {
     if (!entry) return request.method === 'GET' ? fixDoctype(await env.APP.fetch(request)) : env.APP.fetch(request);
     const refresh = sharedAt => ctx.waitUntil(renderAndSave(request.clone(), entry, env, ctx, sharedAt).catch(() => {}));
 
-    const hit = await caches.default.match(entry.key);
+    // Photos never change at a given address, so only pages need the last-edit time.
+    const [hit, edited] = await Promise.all([caches.default.match(entry.key), entry.kind === 'page' ? lastEditAt(env) : 0]);
     if (hit) {
-      const stale = entry.kind === 'page' && Date.now() - Number(hit.headers.get('X-Saved-At') ?? 0) > FRESH_MS;
-      if (stale) refresh(Number(hit.headers.get('X-Shared-At') ?? 0));
-      return toVisitor(hit, entry, stale ? 'STALE' : 'HIT');
+      const savedAt = Number(hit.headers.get('X-Saved-At') ?? 0);
+      if (savedAt >= edited) {
+        const stale = entry.kind === 'page' && Date.now() - savedAt > FRESH_MS;
+        if (stale) refresh(Number(hit.headers.get('X-Shared-At') ?? 0));
+        return toVisitor(hit, entry, stale ? 'STALE' : 'HIT');
+      }
+      // Saved before the last CMS edit: rebuild now (which replaces the shared copy too). If the site
+      // fails, the older copy is still better than an error page.
+      const fresh = await renderAndSave(request, entry, env, ctx).catch(() => null);
+      return fresh && fresh.status < 500 ? toVisitor(fresh, entry, 'EDITED') : toVisitor(hit, entry, 'STALE');
     }
-    const shared = await fromShared(entry, env, ctx).catch(() => null);
-    if (shared) {
+    const shared = await fromShared(entry, env, ctx, edited).catch(() => null);
+    if (shared && shared.at >= edited) {
       if (entry.kind === 'page') refresh(shared.at);
       return toVisitor(shared.response, entry, 'SHARED');
+    }
+    if (shared) {
+      const fresh = await renderAndSave(request, entry, env, ctx).catch(() => null);
+      return fresh && fresh.status < 500 ? toVisitor(fresh, entry, 'EDITED') : toVisitor(shared.response, entry, 'STALE');
     }
     return toVisitor(await renderAndSave(request, entry, env, ctx), entry, 'MISS');
   },
