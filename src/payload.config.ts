@@ -95,6 +95,9 @@ export default buildConfig({
   },
   collections: [Leads, Resumes, Properties, Projects, Highlights, Communities, Developers, Agents, Posts, Testimonials, Services, Careers, Media, Users, Activity],
   globals: [Settings, ListingPages, PropertyPage, OffplanPages, CommunitiesList, CommunityPages, DeveloperPages, SellPage, ServicesPage, MortgagePage, AboutTeam, ContactCareers, InsightsPages, CompareSaved, LegalPages, Menus, PageSeo, AdminDashboard, NotFoundPage, Fees],
+  // Cloudflare Workers refuse PBKDF2 above 100,000 rounds; Payload's default (600,000) breaks creating
+  // staff accounts and changing passwords on the live site.
+  auth: { passwordHashIterations: 100000 },
   editor: lexicalEditor(),
   email,
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },

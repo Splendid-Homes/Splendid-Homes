@@ -7,7 +7,7 @@ inside WSL Ubuntu.
 
 ## How it is set up
 
-- **Code:** edited here, in `D:\client projects\website\website-app` (the source of truth).
+- **Code:** edited here, in `D:\client projects\splendid homes\Splendid-Homes` (the source of truth).
 - **WSL copy:** `~/splendid/website-app` inside Ubuntu. It holds its own Linux `node_modules`, the
   build output (`.next`) and **the local database** (`.wrangler/state`: D1 + R2 files).
 - `scripts/wsl.sh` mirrors the code across with rsync. It never overwrites the WSL database after the
@@ -18,7 +18,7 @@ inside WSL Ubuntu.
 Run from Windows (PowerShell or Git Bash):
 
 ```bash
-wsl -d Ubuntu -- "/mnt/d/client projects/website/website-app/scripts/wsl.sh" build
+wsl -d Ubuntu -- "/mnt/d/client projects/splendid homes/Splendid-Homes/scripts/wsl.sh" build
 ```
 
 | Command | What it does |

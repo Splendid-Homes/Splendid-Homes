@@ -9,7 +9,7 @@
 #   scripts/wsl.sh start    serve the last build on port 3100 (reachable from Windows at localhost:3100)
 #   scripts/wsl.sh <cmd>    sync, then run any npm script, e.g. `scripts/wsl.sh seed`
 set -euo pipefail
-SRC="/mnt/d/client projects/website/website-app/"
+SRC="/mnt/d/client projects/splendid homes/Splendid-Homes/"
 DST="$HOME/splendid/website-app"
 
 sync() {
