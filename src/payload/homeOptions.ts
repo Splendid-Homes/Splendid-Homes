@@ -9,7 +9,7 @@ export type SectionCopy = { eyebrow: string; title: string; titleItalic: string;
 
 /** Sections below the hero, in the default order. `intro: null` = the section has no intro text. */
 export const HOME_SECTIONS: { key: HomeSectionKey; label: string; copy: Omit<SectionCopy, 'intro'> & { intro: string | null } }[] = [
-  { key: 'marquee', label: 'Developer logos strip', copy: { eyebrow: 'Projects from Dubai’s leading developers', title: '', titleItalic: '', titleEnd: '', intro: null } },
+  { key: 'marquee', label: 'Developer logos strip', copy: { eyebrow: 'Projects from UAE’s leading developers', title: '', titleItalic: '', titleEnd: '', intro: null } },
   { key: 'budget', label: 'Browse by budget', copy: { eyebrow: 'Browse by budget', title: 'Pick your', titleItalic: 'price range', titleEnd: '', intro: null } },
   { key: 'featured', label: 'Featured properties', copy: { eyebrow: 'Handpicked for you', title: 'Featured', titleItalic: 'properties', titleEnd: '', intro: null } },
   { key: 'offplan', label: 'Off-plan band', copy: { eyebrow: 'New launches', title: 'Off-plan with', titleItalic: 'flexible', titleEnd: 'payment plans', intro: '{count} live projects from Dubai’s leading developers, with payment plans and handover dates side by side.' } },
