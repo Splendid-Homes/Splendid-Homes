@@ -34,7 +34,7 @@ export default async function CommunitiesPage() {
       <section aria-label="All communities" className="wrap py-[clamp(36px,5vw,64px)]">
         <CommunityGrid chips={__d.site.communityPage.life} allLabel={__d.site.communityPage.text.allAreas} figures={__d.site.communityPage.cardFigures} showChips={__d.site.communityPage.showCardChips} items={communities.map(c => {
           const n = communityCounts(c.slug);
-          return { slug: c.slug, name: c.name, tag: c.tag, img: c.img, roi: c.roi, avgSale: c.avgSale, avgRent: c.avgRent, listings: n.sale + n.rent, life: c.life };
+          return { slug: c.slug, name: c.name, tag: c.tag, img: c.img, roi: c.roi, avgSale: c.avgSale, avgRent: c.avgRent, listings: n.total, life: c.life };
         })} />
       </section>
 

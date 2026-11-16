@@ -22,11 +22,13 @@ export function db(c: Content) {
   const publishedProperties = () => c.properties;
   const liveProjects = () => c.projects;
   const allPosts = () => [...c.posts].sort((a, b) => b.date.localeCompare(a.date));
-  const communityCounts = (slug: string) => ({
-    sale: c.properties.filter(p => p.community === slug && p.purpose === 'buy').length,
-    rent: c.properties.filter(p => p.community === slug && p.purpose === 'rent').length,
-    projects: c.projects.filter(p => p.community === slug).length,
-  });
+  /** Published listings in a community: ready homes for sale and rent, off-plan projects, and all of them together. */
+  const communityCounts = (slug: string) => {
+    const sale = c.properties.filter(p => p.community === slug && p.purpose === 'buy').length;
+    const rent = c.properties.filter(p => p.community === slug && p.purpose === 'rent').length;
+    const projects = c.projects.filter(p => p.community === slug).length;
+    return { sale, rent, projects, total: sale + rent + projects };
+  };
 
   return {
     communityBySlug,

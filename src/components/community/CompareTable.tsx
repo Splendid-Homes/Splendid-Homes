@@ -40,7 +40,7 @@ export async function CompareTable({ current, caption }: { current?: string; cap
                   <td className={`${td} text-right`}>AED {num(c.avgSale)}</td>
                   <td className={`${td} text-right`}>AED {num(c.avgRent)}</td>
                   <td className={`${td} text-right`}>{c.roi}%</td>
-                  <td className={`${td} text-right`}>{n.sale + n.rent}</td>
+                  <td className={`${td} text-right`}>{n.total}</td>
                 </tr>
               );
             })}

@@ -101,7 +101,7 @@ export default async function CommunityPage({ params }: PageProps<'/community/[s
     [T.kpiPrice, `AED ${num(c.avgSale)}`],
     [T.kpiRent, `AED ${num(c.avgRent)}`],
     [T.kpiYield, `${c.roi}%`],
-    [T.kpiListings, String(counts.sale + counts.rent)],
+    [T.kpiListings, String(counts.total)],
   ];
 
   return (
