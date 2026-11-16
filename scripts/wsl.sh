@@ -19,7 +19,9 @@ sync() {
   # The local D1/R2 data (.wrangler) stays on the WSL side after the first copy.
   local keep_db=(--exclude .wrangler)
   [ -d "$DST/.wrangler" ] || keep_db=()
-  rsync -a --delete --exclude node_modules --exclude .next --exclude .open-next --exclude .git "${keep_db[@]}" "$SRC" "$DST/"
+  # Local secrets live only on the WSL side (this repo has no .env.local), so --delete must never touch them.
+  rsync -a --delete --exclude node_modules --exclude .next --exclude .open-next --exclude .git \
+    --exclude .env.local --exclude google-key.json --exclude next-env.d.ts --exclude tsconfig.tsbuildinfo "${keep_db[@]}" "$SRC" "$DST/"
   after=$(sha1sum "$DST/package-lock.json" | cut -d' ' -f1)
   if [ ! -d "$DST/node_modules" ] || [ "$before" != "$after" ]; then (cd "$DST" && npm ci --no-audit --no-fund); fi
 }

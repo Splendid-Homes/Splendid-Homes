@@ -1,6 +1,16 @@
 import { withPayload } from '@payloadcms/next/withPayload';
 import type { NextConfig } from 'next';
 
+/** The live site's host names (with and without www), from NEXT_PUBLIC_SITE_URL. */
+const siteHosts = (() => {
+  try {
+    const host = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? '').hostname.replace(/^www\./, '');
+    return host && host !== 'localhost' ? [host, `www.${host}`] : [];
+  } catch {
+    return [];
+  }
+})();
+
 const nextConfig: NextConfig = {
   // Don't advertise the stack (Payload would otherwise add "X-Powered-By: Next.js, Payload").
   poweredByHeader: false,
@@ -29,7 +39,13 @@ const nextConfig: NextConfig = {
   images: {
     // Prototype photography is remote (Unsplash) until the client's own media is uploaded;
     // uploads are served by Payload from Cloudflare R2 under /api/media/file/.
-    remotePatterns: [{ protocol: 'https', hostname: 'images.unsplash.com' }],
+    // CMS uploads: Payload gives them full addresses on the site (https://<site>/api/media/file/...), and on
+    // Cloudflare the resizer can only read short paths from the static files, not from R2. So the site's own
+    // upload folder is allowed as a remote address, which the resizer fetches over the web.
+    remotePatterns: [
+      { protocol: 'https', hostname: 'images.unsplash.com' },
+      ...siteHosts.map(hostname => ({ protocol: 'https' as const, hostname, pathname: '/api/media/file/**' })),
+    ],
     localPatterns: [{ pathname: '/api/media/file/**' }, { pathname: '/**' }],
     formats: ['image/avif', 'image/webp'],
     // One setting for every photo: smaller files, and the main photo is what Google times on phones.
