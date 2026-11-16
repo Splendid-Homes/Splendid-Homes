@@ -7,7 +7,8 @@ import { LEAD_TYPES, type LeadType } from '@/payload/collections/system';
 import { isLeadSource, type LeadSource } from '@/payload/leadSources';
 import { deliverLead, sendBrochure } from '@/payload/leads/deliver';
 
-export type LeadState = { ok: boolean; message: string; fieldErrors?: Record<string, string> } | null;
+/** `download`: a file the visitor can open straight away after sending the form (a project brochure). */
+export type LeadState = { ok: boolean; message: string; fieldErrors?: Record<string, string>; download?: string } | null;
 
 /** Extra details accepted per lead type (anything else in the form is ignored). */
 const DETAIL_KEYS: Partial<Record<LeadType, string[]>> = {
@@ -137,19 +138,30 @@ export async function submitLead(_prev: LeadState, form: FormData): Promise<Lead
   }
   const leadId = lead.id;
 
+  // The project's brochure PDF (uploaded in the CMS), offered as a download once the details are in.
+  let brochureUrl: string | undefined;
+  if (type === 'brochure' && project?.brochure) {
+    const media = typeof project.brochure === 'object' ? project.brochure
+      : await payload.findByID({ collection: 'media', id: project.brochure, depth: 0, overrideAccess: true, disableErrors: true });
+    brochureUrl = media?.url ?? undefined;
+  }
+
   after(async () => {
     try {
       await deliverLead(payload, leadId);
-      if (type === 'brochure' && project?.brochure && email) {
-        const media = typeof project.brochure === 'object' ? project.brochure : await payload.findByID({ collection: 'media', id: project.brochure, overrideAccess: true });
-        if (media?.url) await sendBrochure(payload, email, project.name, media.url);
-      }
+      if (brochureUrl && email && project) await sendBrochure(payload, email, project.name, brochureUrl);
     } catch (err) {
       payload.logger.error({ err, leadId }, 'Lead delivery failed');
     }
   });
 
-  // No PDF to email, or no email given (it is optional): the off-plan desk sends it by hand.
-  const brochureByHand = type === 'brochure' && (!project?.brochure || !email);
-  return { ok: true, message: brochureByHand ? 'Thank you. Our off-plan desk will send you the brochure shortly.' : SUCCESS[type] };
+  if (type === 'brochure') {
+    // No PDF uploaded for this project yet: the off-plan desk sends it by hand.
+    if (!brochureUrl) return { ok: true, message: 'Thank you. Our off-plan desk will send you the brochure shortly.' };
+    return {
+      ok: true, download: brochureUrl,
+      message: email ? 'Thank you. Your brochure is ready below, and we have emailed you a copy.' : 'Thank you. Your brochure is ready below.',
+    };
+  }
+  return { ok: true, message: SUCCESS[type] };
 }

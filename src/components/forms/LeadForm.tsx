@@ -36,6 +36,12 @@ export function LeadForm({ type, hidden = {}, className, encType, success, child
       <div role="status" className="rounded-card bg-mint/60 px-5 py-7 text-center motion-safe:animate-[sh-fade-up_.5s_cubic-bezier(.16,1,.3,1)]">
         <span className="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-white text-forest"><Icon name="check" className="size-6" /></span>
         <p className="text-ink-2">{state.message}</p>
+        {state.download && (
+          <a href={state.download} target="_blank" rel="noopener" download
+            className="mt-4 inline-flex items-center justify-center gap-2 rounded-full bg-forest px-6 py-3 font-bold text-white shadow-btn transition hover:brightness-110">
+            Download the brochure
+          </a>
+        )}
       </div>
     );
   }
