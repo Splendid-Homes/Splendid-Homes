@@ -73,6 +73,22 @@ export function filterListings(d: Db, purpose: Purpose, f: Filters, defaultSort:
   return sort === 'featured' ? latestFirst(list) : [...list].sort(SORTERS[sort]);
 }
 
+/**
+ * Off-plan projects that fit a Buy search by price: starting price inside the range, plus the community and
+ * keyword when set. Only for a price search (min or max) whose other filters also make sense for a project
+ * (no type, beds, furnishing or "Ready" status). Cheapest first.
+ */
+export function projectsInBudget(d: Db, f: Filters) {
+  if (!f.min && !f.max) return [];
+  if (f.type || f.beds || f.furnishing || f.status === 'Ready') return [];
+  const kw = f.q?.toLowerCase();
+  return d.liveProjects()
+    .filter(p => (!f.min || p.startPrice >= f.min) && (!f.max || p.startPrice <= f.max)
+      && (!f.community || p.community === f.community)
+      && (!kw || `${p.name} ${d.developerName(p.developer)} ${d.communityName(p.community)}`.toLowerCase().includes(kw)))
+    .sort((a, b) => a.startPrice - b.startPrice);
+}
+
 /** Builds a listing URL from filters, dropping empty values and page 1. */
 export function listingHref(purpose: Purpose, f: Filters, patch: Partial<Filters> = {}) {
   const next = { ...f, ...patch };

@@ -1,6 +1,6 @@
 import type { IconName } from '@/components/icons';
 import { data } from '@/lib/cms';
-import { filterListings, listingHref, type Filters } from '@/lib/listings';
+import { filterListings, listingHref, projectsInBudget, type Filters } from '@/lib/listings';
 import { TypeShowcase, type TypeRow } from './TypeShowcase';
 import { sectionCopy, TitleText } from '@/lib/homeCopy';
 
@@ -19,12 +19,19 @@ export async function TypeStrip() {
       // Cheapest first, so each band opens at its lower bound (3M, then 4M, then 5M…).
       const f: Filters = { min: b.min, max: b.max, sort: 'price-asc' };
       const list = filterListings(d, 'buy', f);
-      const p = list[0];
+      // Off-plan projects starting in this range count too; the card's link lists them under the homes.
+      const projects = projectsInBudget(d, f);
+      const p = list[0], j = projects[0];
+      const parts = [
+        list.length || !projects.length ? `${list.length} ${list.length === 1 ? 'property' : 'properties'}` : '',
+        projects.length ? `${projects.length} off-plan ${projects.length === 1 ? 'project' : 'projects'}` : '',
+      ].filter(Boolean);
       return {
-        label: b.label, href: listingHref('buy', f), blurb: b.blurb, icon: b.icon as IconName, count: list.length,
-        meta: `${list.length} ${list.length === 1 ? 'property' : 'properties'}`,
-        img: p?.images[0] ?? fallback,
-        caption: p ? { title: p.title, place: `${p.building}, ${d.communityName(p.community)}` } : null,
+        label: b.label, href: listingHref('buy', f), blurb: b.blurb, icon: b.icon as IconName, count: list.length + projects.length,
+        meta: parts.join(' · '),
+        img: p?.images[0] ?? j?.img ?? fallback,
+        caption: p ? { title: p.title, place: `${p.building}, ${d.communityName(p.community)}` }
+          : j ? { title: j.name, place: d.communityName(j.community) } : null,
       };
     }),
     ...(!d.c.site.home.launches.show ? [] : [{

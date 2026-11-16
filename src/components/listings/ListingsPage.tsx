@@ -8,7 +8,8 @@ import { JsonLd } from '@/components/seo/JsonLd';
 import type { Purpose } from '@/data/types';
 import { data } from '@/lib/cms';
 import { fillFees } from '@/payload/feeDefaults';
-import { activeChips, filterListings, listingHref, parseFilters } from '@/lib/listings';
+import { ProjectCard } from '@/components/cards/ProjectCard';
+import { activeChips, filterListings, listingHref, parseFilters, projectsInBudget } from '@/lib/listings';
 import { absoluteUrl } from '@/lib/seo';
 import { telHref, waHref } from '@/lib/site';
 import { FilterForm } from './FilterForm';
@@ -60,6 +61,8 @@ async function Results({ purpose, searchParams }: { purpose: Purpose; searchPara
   const chips = activeChips(d, purpose, f);
   const where = f.community ? `in ${d.communityName(f.community)}` : 'in Dubai';
   const noun = COPY[purpose].noun;
+  // A price search on Buy also shows off-plan projects starting in that range (as the homepage budget cards count them).
+  const projects = purpose === 'buy' ? projectsInBudget(d, f) : [];
 
   return (
     <FilterForm purpose={purpose} filters={f} activeCount={chips.length} steps={SITE.listings.steps[purpose]} defaultSort={SITE.listings.sort[purpose]} communities={communities.map(c => [c.slug, c.name])}>
@@ -67,6 +70,7 @@ async function Results({ purpose, searchParams }: { purpose: Purpose; searchPara
       <div className="mb-6 mt-7 flex flex-wrap items-center justify-between gap-3">
         <h2 aria-live="polite" className="text-[clamp(1.2rem,2vw,1.5rem)]">
           {all.length} {all.length === 1 ? 'property' : 'properties'} {noun} {where}
+          {projects.length > 0 && <span className="text-ink-2"> · {projects.length} off-plan {projects.length === 1 ? 'project' : 'projects'}</span>}
         </h2>
         {chips.length > 0 && (
           <ul className="flex flex-wrap items-center gap-2" aria-label="Active filters">
@@ -88,7 +92,7 @@ async function Results({ purpose, searchParams }: { purpose: Purpose; searchPara
           {/* The first home on page 1 gets a wide featured card when there are enough results. */}
           {list.map((p, i) => <PropertyCard key={p.id} p={p} wide={i === 0 && page === 1 && list.length >= 4} preload={i === 0} />)}
         </div>
-      ) : (
+      ) : projects.length ? null : (
         <div className="rounded-[28px] soft-inset px-6 py-14 text-center">
           <span className="mx-auto mb-4 grid size-14 place-items-center rounded-full soft-raised-sm text-forest"><Icon name="search" className="size-6" /></span>
           <p className="mb-1 text-[1.2rem] font-bold">{T.emptyTitle}</p>
@@ -109,6 +113,17 @@ async function Results({ purpose, searchParams }: { purpose: Purpose; searchPara
               className={`grid size-11 place-items-center rounded-full font-bold transition-[box-shadow,color] ${n === page ? 'soft-inset-sm text-forest' : 'soft-raised-sm hover:text-forest active:soft-pressed'}`}>{n}</Link>
           ))}
         </nav>
+      )}
+
+      {projects.length > 0 && page === 1 && (
+        <section aria-labelledby="budget-projects" className="mt-[clamp(36px,5vw,56px)]">
+          <h2 id="budget-projects" className="mb-5 text-[clamp(1.2rem,2vw,1.5rem)]">
+            Off-plan projects in this budget <span className="text-ink-2">({projects.length})</span>
+          </h2>
+          <div className="grid gap-[clamp(18px,2.4vw,30px)] [grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr))]">
+            {projects.map(p => <ProjectCard key={p.id} p={p} />)}
+          </div>
+        </section>
       )}
 
       {list.length > 0 && (
