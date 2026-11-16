@@ -12,10 +12,9 @@ const nextConfig: NextConfig = {
     globalNotFound: true,
     // Career applications upload a CV (max 5 MB) through the lead server action.
     serverActions: { bodySizeLimit: '6mb' },
-    // Local builds read the emulated D1 (one SQLite file via wrangler); parallel build workers
-    // each start their own emulator and collide on it. Use one worker unless building against
-    // the real D1 (CLOUDFLARE_REMOTE_BINDINGS=true, e.g. in CI).
-    ...(process.env.CLOUDFLARE_REMOTE_BINDINGS === 'true' ? {} : { cpus: 1 }),
+    // Every build worker starts its own wrangler emulator, and they collide on its local SQLite state
+    // ("database is locked"), even when reading the real D1 (CLOUDFLARE_REMOTE_BINDINGS=true). Use one worker.
+    cpus: 1,
   },
   turbopack: {
     ...(process.env.CF_WORKER_BUILD === 'true' ? { resolveAlias: { 'drizzle-kit/api': './src/lib/drizzle-kit-stub.ts' } } : {}),
