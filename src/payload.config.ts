@@ -102,9 +102,11 @@ export default buildConfig({
   email,
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   db: sqliteD1Adapter({ binding: cloudflare.env.D1, push: false, migrationDir: path.resolve(dirname, 'migrations') }),
-  upload: { limits: { fileSize: 10 * 1024 * 1024 } },
+  // 50 MB covers large project brochures (PDF). Admin uploads go straight to R2 in 5 MB parts (clientUploads
+  // below), so the Worker never holds a whole file in its 128 MB of memory.
+  upload: { limits: { fileSize: 50 * 1024 * 1024 } },
   plugins: [
-    r2Storage({ bucket: cloudflare.env.R2, collections: { media: true, resumes: true, exports: true } }),
+    r2Storage({ bucket: cloudflare.env.R2, collections: { media: true, resumes: true, exports: true }, clientUploads: true }),
     importExportPlugin({
       collections: [{ slug: 'leads', export: true, import: false }],
       // F32: CSV export is limited to the main admin (and logged in the activity log).

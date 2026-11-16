@@ -156,6 +156,13 @@ function toVisitor(response, entry, state) {
 
 export default {
   async fetch(request, env, ctx) {
+    // One address for the site: www goes to the main domain (pages already name it as canonical). The CMS
+    // also needs this: admin uploads are sent to the main domain, which a www admin page could not reach.
+    const url = new URL(request.url);
+    if (url.hostname.startsWith('www.')) {
+      url.hostname = url.hostname.slice(4);
+      return Response.redirect(url.toString(), request.method === 'GET' || request.method === 'HEAD' ? 301 : 308);
+    }
     const entry = classify(request, env);
     if (!entry) return request.method === 'GET' ? fixDoctype(await env.APP.fetch(request)) : env.APP.fetch(request);
     const refresh = sharedAt => ctx.waitUntil(renderAndSave(request.clone(), entry, env, ctx, sharedAt).catch(() => {}));

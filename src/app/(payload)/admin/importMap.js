@@ -50,10 +50,10 @@ import { LeadStats as LeadStats_82be6302318cd9a2b8d451ad042ebeac } from '../../.
 import { LoginIntro as LoginIntro_625cde148c53153681b4aece646ad85c } from '../../../payload/components/AdminChrome'
 import { NavShortcuts as NavShortcuts_625cde148c53153681b4aece646ad85c } from '../../../payload/components/AdminChrome'
 import { AdminFonts as AdminFonts_625cde148c53153681b4aece646ad85c } from '../../../payload/components/AdminChrome'
+import { R2ClientUploadHandler as R2ClientUploadHandler_85cc02ed84006fcc91d3aff39dda669d } from '@payloadcms/storage-r2/client'
 import { ImportExportProvider as ImportExportProvider_cdf7e044479f899a31f804427d568b36 } from '@payloadcms/plugin-import-export/rsc'
 import { LeadBoard as LeadBoard_dc8f770660e39b29aac0ba682f838688 } from '../../../payload/components/LeadBoard'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
-import { R2ClientUploadHandler as R2ClientUploadHandler_85cc02ed84006fcc91d3aff39dda669d } from '@payloadcms/storage-r2/client'
 
 /** @type import('payload').ImportMap */
 export const importMap = {
@@ -109,8 +109,8 @@ export const importMap = {
   "/payload/components/AdminChrome#LoginIntro": LoginIntro_625cde148c53153681b4aece646ad85c,
   "/payload/components/AdminChrome#NavShortcuts": NavShortcuts_625cde148c53153681b4aece646ad85c,
   "/payload/components/AdminChrome#AdminFonts": AdminFonts_625cde148c53153681b4aece646ad85c,
+  "@payloadcms/storage-r2/client#R2ClientUploadHandler": R2ClientUploadHandler_85cc02ed84006fcc91d3aff39dda669d,
   "@payloadcms/plugin-import-export/rsc#ImportExportProvider": ImportExportProvider_cdf7e044479f899a31f804427d568b36,
   "/payload/components/LeadBoard#LeadBoard": LeadBoard_dc8f770660e39b29aac0ba682f838688,
-  "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
-  "@payloadcms/storage-r2/client#R2ClientUploadHandler": R2ClientUploadHandler_85cc02ed84006fcc91d3aff39dda669d
+  "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }
