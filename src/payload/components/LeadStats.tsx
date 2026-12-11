@@ -81,7 +81,8 @@ export async function LeadStats({ payload, user }: ServerProps) {
   if (sees) {
     const res = await payload.find({
       collection: 'leads', user, overrideAccess: false, limit: 0, pagination: false, depth: 0, sort: '-createdAt',
-      where: { createdAt: { greater_than: new Date(now - 366 * DAY).toISOString() } },
+      // Spam (cold pitches caught by the website filter) is left out of every figure.
+      where: { and: [{ createdAt: { greater_than: new Date(now - 366 * DAY).toISOString() } }, { status: { not_equals: 'spam' } }] },
       select: { name: true, subject: true, type: true, status: true, source: true, createdAt: true },
     });
     leads = res.docs as unknown as Lead[];

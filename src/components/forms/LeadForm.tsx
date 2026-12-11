@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { createContext, startTransition, useActionState, useContext, useSyncExternalStore } from 'react';
+import { createContext, startTransition, useActionState, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '@/components/icons';
 import { submitLead, type LeadState } from '@/lib/leadActions';
 import { useSiteInfo } from '@/components/layout/SiteContext';
@@ -20,6 +20,55 @@ const PendingCtx = createContext(false);
  */
 const noop = () => () => {};
 
+/* ---------- Cloudflare Turnstile (bot check) ----------
+   Off unless NEXT_PUBLIC_TURNSTILE_SITE_KEY is set at build time. The script loads only when someone starts
+   using a form (so pages stay light), runs invisibly, and shows a checkbox only when Cloudflare is unsure. */
+const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '';
+type Turnstile = { render: (el: HTMLElement, o: Record<string, unknown>) => string; reset: (id: string) => void };
+declare global { interface Window { turnstile?: Turnstile } }
+
+let script: Promise<void> | null = null;
+const loadTurnstile = () => script ??= new Promise<void>((resolve, reject) => {
+  const s = document.createElement('script');
+  s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+  s.async = true;
+  s.onload = () => resolve();
+  s.onerror = () => { script = null; reject(new Error('Turnstile failed to load')); };
+  document.head.appendChild(s);
+});
+
+function useBotCheck() {
+  const box = useRef<HTMLDivElement>(null);
+  const w = useRef<{ id?: string; starting?: boolean; token?: string; waiters: ((t: string) => void)[] }>({ waiters: [] });
+  const start = useCallback(async () => {
+    const s = w.current;
+    if (!SITE_KEY || s.id || s.starting || !box.current) return;
+    s.starting = true;
+    try {
+      await loadTurnstile();
+      s.id = window.turnstile!.render(box.current, {
+        sitekey: SITE_KEY, appearance: 'interaction-only', size: 'flexible',
+        callback: (t: string) => { s.token = t; s.waiters.splice(0).forEach(f => f(t)); },
+        'expired-callback': () => { s.token = undefined; },
+        'error-callback': () => { s.token = undefined; s.waiters.splice(0).forEach(f => f('')); },
+      });
+    } catch { /* blocked or offline: the server decides (it lets leads through if Cloudflare is unreachable) */ }
+    s.starting = false;
+  }, []);
+  /** A fresh token for this submission ('' if none arrives within 20 s, e.g. a checkbox left unticked). */
+  const token = useCallback(async () => {
+    if (!SITE_KEY) return '';
+    await start();
+    const s = w.current;
+    if (s.token) return s.token;
+    if (!s.id) return '';
+    return new Promise<string>(resolve => { s.waiters.push(resolve); setTimeout(() => resolve(''), 20_000); });
+  }, [start]);
+  /** Tokens work once: get a new one after every reply from the server. */
+  const reset = useCallback(() => { const s = w.current; s.token = undefined; if (s.id) window.turnstile?.reset(s.id); }, []);
+  return { box, start, token, reset };
+}
+
 export function LeadForm({ type, hidden = {}, className, encType, success, children }: {
   type: string;
   hidden?: Record<string, string | number | undefined>;
@@ -28,7 +77,12 @@ export function LeadForm({ type, hidden = {}, className, encType, success, child
   success?: (message: string) => React.ReactNode;
   children: React.ReactNode;
 }) {
-  const [state, action, pending] = useActionState(submitLead, null);
+  const [state, action, sending] = useActionState(submitLead, null);
+  const { box: botBox, start: startBotCheck, token: botToken, reset: resetBotCheck } = useBotCheck();
+  const [checking, setChecking] = useState(false);
+  const pending = sending || checking;
+  // After each reply (e.g. a field error), the used token is spent: start a fresh check.
+  useEffect(() => { if (state) resetBotCheck(); }, [state, resetBotCheck]);
   // Read in the browser, so the form never blocks prerendering of new CMS pages.
   const path = useSyncExternalStore(noop, () => location.pathname, () => '');
   if (state?.ok) {
@@ -49,11 +103,15 @@ export function LeadForm({ type, hidden = {}, className, encType, success, child
     <StateCtx value={state}>
       <PendingCtx value={pending}>
       <form action={action} className={className} encType={encType}
-        onSubmit={e => {
+        onFocusCapture={startBotCheck} onPointerDownCapture={startBotCheck}
+        onSubmit={async e => {
           e.preventDefault();
           if (pending) return;
           const fd = new FormData(e.currentTarget);
           try { fd.set('leadSource', sessionStorage.getItem(SOURCE_KEY) ?? ''); } catch { /* storage unavailable */ }
+          setChecking(true);
+          fd.set('cf-turnstile-response', await botToken());
+          setChecking(false);
           startTransition(() => action(fd));
         }}>
         <input type="hidden" name="type" value={type} />
@@ -64,6 +122,8 @@ export function LeadForm({ type, hidden = {}, className, encType, success, child
           <label>Company website<input type="text" name="company_website" tabIndex={-1} autoComplete="off" /></label>
         </div>
         {children}
+        {/* Turnstile draws here only if it needs the visitor to tick a box. */}
+        {SITE_KEY && <div ref={botBox} className="empty:hidden mt-3" />}
         {state && !state.ok && <p role="alert" className="mt-3 text-[0.86rem] font-semibold text-[#B42318]">{state.message}</p>}
       </form>
       </PendingCtx>

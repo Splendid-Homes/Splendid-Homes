@@ -6,6 +6,8 @@ import { getPayload, type Where } from 'payload';
 import { LEAD_TYPES, type LeadType } from '@/payload/collections/system';
 import { isLeadSource, type LeadSource } from '@/payload/leadSources';
 import { deliverLead, sendBrochure } from '@/payload/leads/deliver';
+import { looksLikeSpam } from '@/payload/leads/spam';
+import { verifyHuman } from './turnstile';
 
 /** `download`: a file the visitor can open straight away after sending the form (a project brochure). */
 export type LeadState = { ok: boolean; message: string; fieldErrors?: Record<string, string>; download?: string } | null;
@@ -78,6 +80,14 @@ export async function submitLead(_prev: LeadState, form: FormData): Promise<Lead
   }
   if (Object.keys(fieldErrors).length) return { ok: false, message: 'Please check the highlighted fields.', fieldErrors };
 
+  // Cloudflare Turnstile (when configured): stops scripted submissions. Checked after the cheap field checks,
+  // because each token can be verified only once.
+  if (!(await verifyHuman(str(form.get('cf-turnstile-response'), 4096)))) {
+    return { ok: false, message: 'Please complete the "Verify you are human" check above and send again. If it keeps failing, call or WhatsApp us.' };
+  }
+  // Cold sales pitches are saved as spam: no team alert, no Sheets row, no brochure email.
+  const spam = looksLikeSpam({ message, email });
+
   const payload = await getPayload({ config });
 
   // Light rate limit: at most 5 submissions per email address or phone number in 10 minutes.
@@ -129,7 +139,7 @@ export async function submitLead(_prev: LeadState, form: FormData): Promise<Lead
       assignedAgent: property && typeof property.agent === 'number' ? property.agent : undefined,
       sourcePage: sourcePage.startsWith('/') ? sourcePage : undefined,
       source: isLeadSource(form.get('leadSource')) ? (form.get('leadSource') as LeadSource) : 'direct',
-      consentAt: new Date().toISOString(), status: 'new',
+      consentAt: new Date().toISOString(), status: spam ? 'spam' : 'new',
     },
     });
   } catch (err) {
@@ -146,7 +156,7 @@ export async function submitLead(_prev: LeadState, form: FormData): Promise<Lead
     brochureUrl = media?.url ?? undefined;
   }
 
-  after(async () => {
+  if (!spam) after(async () => {
     try {
       await deliverLead(payload, leadId);
       if (brochureUrl && email && project) await sendBrochure(payload, email, project.name, brochureUrl);

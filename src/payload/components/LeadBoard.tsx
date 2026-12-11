@@ -23,7 +23,8 @@ export async function LeadBoard({ initPageResult, params, searchParams }: AdminV
     const since = isoDaysAgo(30);
     const res = await payload.find({
       collection: 'leads', user, overrideAccess: false, depth: 1, limit: 500, sort: '-createdAt',
-      where: { or: [{ status: { not_equals: 'closed' } }, { updatedAt: { greater_than: since } }] },
+      // Spam stays off the board (it is in the leads list under "Spam").
+      where: { and: [{ status: { not_equals: 'spam' } }, { or: [{ status: { not_equals: 'closed' } }, { updatedAt: { greater_than: since } }] }] },
     });
     leads = res.docs.map(d => ({
       id: d.id,
@@ -47,7 +48,7 @@ export async function LeadBoard({ initPageResult, params, searchParams }: AdminV
           Drag a card to change its status, or use the status menu on the card. {role === 'agent' ? 'Showing leads assigned to you.' : ''}
         </p>
         {allowed
-          ? <LeadBoardClient leads={leads} statuses={LEAD_STATUSES} types={LEAD_TYPES.map(t => ({ label: t.label, value: t.value }))} />
+          ? <LeadBoardClient leads={leads} statuses={LEAD_STATUSES.filter(s => s.value !== 'spam')} types={LEAD_TYPES.map(t => ({ label: t.label, value: t.value }))} />
           : <p>Your role does not include access to leads.</p>}
       </div>
     </DefaultTemplate>

@@ -219,7 +219,7 @@ export interface Lead {
     | 'newsletter'
     | 'career'
     | 'contact';
-  status: 'new' | 'contacted' | 'qualified' | 'closed';
+  status: 'new' | 'contacted' | 'qualified' | 'closed' | 'spam';
   name: string;
   phone?: string | null;
   email?: string | null;

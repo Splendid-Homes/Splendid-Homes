@@ -96,6 +96,8 @@ export const LEAD_STATUSES = [
   { label: 'Contacted', value: 'contacted' },
   { label: 'Qualified', value: 'qualified' },
   { label: 'Closed', value: 'closed' },
+  // Cold sales pitches caught by the website filter (src/payload/leads/spam.ts): kept, but no alert or Sheets row.
+  { label: 'Spam', value: 'spam' },
 ];
 
 /** Status history: every status change is appended with who changed it and when. */
